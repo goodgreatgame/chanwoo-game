@@ -155,6 +155,14 @@
     0% { opacity:1; transform:translate(-50%,-50%) scale(1); }
     100% { opacity:0; transform:translate(calc(-50% + var(--cw-tx)),calc(-50% + var(--cw-ty))) scale(.15); }
   }
+  @keyframes cwEnemySkillBanner {
+    0% { opacity:0; transform:translate(-50%,-18px) scale(.72); filter:blur(7px); }
+    18%,78% { opacity:1; transform:translate(-50%,0) scale(1); filter:blur(0); }
+    100% { opacity:0; transform:translate(-50%,12px) scale(.94); }
+  }
+  .cw-enemy-skill-banner { position:absolute; left:28%; top:8%; z-index:60; display:flex; align-items:center; gap:7px; max-width:68%; padding:8px 12px; border:2px solid var(--enemy-skill-color); border-radius:14px; background:linear-gradient(120deg,rgba(2,6,23,.97),rgba(30,41,59,.96)); color:white; box-shadow:0 0 22px var(--enemy-skill-color); text-shadow:0 0 9px var(--enemy-skill-color); animation:cwEnemySkillBanner 1s ease-out both; pointer-events:none; }
+  .cw-enemy-skill-banner b { font-size:12px; white-space:nowrap; }
+  .cw-enemy-skill-banner small { font-size:11px; font-weight:900; color:#fecaca; white-space:nowrap; }
   .cw-boss-shake { animation:cwBossShake .28s ease-out; }
   .cw-boss-flash { animation:cwBossFlash .22s ease-out; }
   .cw-shock-ring { position:absolute; border-radius:999px; pointer-events:none; z-index:35; animation:cwShockRing .46s ease-out forwards; }
@@ -2006,6 +2014,81 @@ const TRIAL_BOSS_STAGES = [
       }
     ];
 
+function getTrialBossPortraitSVG(data = getTrialBossData()) {
+  const palettes = [
+    ['#0e7490','#67e8f9','#164e63'], ['#4338ca','#c4b5fd','#1e1b4b'],
+    ['#9f1239','#fda4af','#4c0519'], ['#92400e','#fcd34d','#451a03'],
+    ['#0369a1','#bae6fd','#082f49'], ['#581c87','#d8b4fe','#2e1065'],
+    ['#c2410c','#fdba74','#431407'], ['#1d4ed8','#bfdbfe','#172554'],
+    ['#0f766e','#5eead4','#042f2e'], ['#a16207','#fde68a','#422006'],
+    ['#6d28d9','#e9d5ff','#2e1065'], ['#9d174d','#fbcfe8','#500724']
+  ];
+  const idx = Math.max(0, Math.min(11, (Number(data.stage)||1)-1));
+  const [a,b,c] = palettes[idx];
+  const uid = `trial_${idx}_${Math.floor(Math.random()*99999)}`;
+  return `<svg viewBox="0 0 180 180" class="w-full h-full" role="img" aria-label="${String(data.bossName||'시련 보스').replace(/[&<>\"]/g,'')}">
+    <defs><radialGradient id="${uid}"><stop offset="0%" stop-color="${b}" stop-opacity=".95"/><stop offset="65%" stop-color="${a}" stop-opacity=".55"/><stop offset="100%" stop-color="${c}" stop-opacity=".08"/></radialGradient></defs>
+    <circle cx="90" cy="90" r="82" fill="url(#${uid})"/><circle cx="90" cy="90" r="66" fill="none" stroke="${b}" stroke-width="2" opacity=".7" stroke-dasharray="7 5"/>
+    <path d="M35 65 L18 30 L58 48 M145 65 L162 30 L122 48" fill="${a}" stroke="${b}" stroke-width="4" opacity=".95"/>
+    <path d="M48 120 Q90 155 132 120 L120 160 L60 160 Z" fill="${c}" stroke="${b}" stroke-width="3"/>
+    <circle cx="90" cy="82" r="42" fill="${a}" stroke="${b}" stroke-width="4"/>
+    <circle cx="75" cy="80" r="6" fill="#fff"/><circle cx="105" cy="80" r="6" fill="#fff"/>
+    <path d="M76 101 Q90 112 104 101" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <text x="90" y="116" text-anchor="middle" font-size="46">${data.emoji||'👹'}</text>
+    <path d="M90 9 L98 27 L118 29 L103 42 L107 61 L90 51 L73 61 L77 42 L62 29 L82 27 Z" fill="${b}" stroke="#fff" stroke-width="1.5" opacity=".9"/>
+  </svg>`;
+}
+
+function getEnemySkillData() {
+  if (battleState.mode === 'trialBoss') {
+    const d = getTrialBossData();
+    return { name: d.pattern || '시련의 필살기', icon: d.emoji || '✨', color: ['#67e8f9','#c4b5fd','#fb7185','#fbbf24','#7dd3fc','#c084fc','#fb923c','#93c5fd','#5eead4','#fde68a','#e9d5ff','#f9a8d4'][Math.max(0,Math.min(11,(d.stage||1)-1))] };
+  }
+  const map = {
+    slime:{name:'점액 폭발',icon:'🫧',color:'#34d399'},
+    goblin:{name:'약탈자의 기습',icon:'🗡️',color:'#a3e635'},
+    skeleton:{name:'망자의 저주',icon:'💀',color:'#c4b5fd'},
+    golem:{name:'용암 분출',icon:'🌋',color:'#fb923c'},
+    hydra:{name:'심연 독니 난무',icon:'🐍',color:'#c084fc'},
+    archangel:{name:'타락한 성광 심판',icon:'✨',color:'#fb7185'},
+    mechadragon:{name:'차원 포격',icon:'⚡',color:'#22d3ee'}
+  };
+  return map[battleState.enemyType] || {name:'몬스터 필살기',icon:'💥',color:'#f97316'};
+}
+
+function triggerEnemySkillImpact(skill, damage) {
+  if (activeTab !== 'battle') return;
+  const arena = document.getElementById('battleArenaBox');
+  const player = document.getElementById('battlePlayerSprite');
+  const layer = document.getElementById('battleImpactLayer');
+  if (arena) { arena.classList.remove('anim-shake'); void arena.offsetWidth; arena.classList.add('anim-shake'); }
+  if (player) { player.classList.remove('cw-boss-shake','cw-boss-flash'); void player.offsetWidth; player.classList.add('cw-boss-shake','cw-boss-flash'); }
+  if (layer) {
+    const banner = document.createElement('div');
+    banner.className = 'cw-enemy-skill-banner';
+    banner.style.setProperty('--enemy-skill-color', skill.color);
+    banner.innerHTML = `<span style="font-size:25px">${skill.icon}</span><b>${skill.name}</b><small>-${formatNum(damage)}</small>`;
+    layer.appendChild(banner);
+    setTimeout(() => banner.remove(), 1050);
+    const rect = arena ? arena.getBoundingClientRect() : null;
+    const pr = player ? player.getBoundingClientRect() : null;
+    if (rect && pr) {
+      const x = pr.left - rect.left + pr.width/2, y = pr.top - rect.top + pr.height/2;
+      const ring = document.createElement('div'); ring.className='cw-shock-ring';
+      ring.style.cssText=`left:${x}px;top:${y}px;width:118px;height:118px;border:4px solid ${skill.color};box-shadow:0 0 22px ${skill.color};`;
+      layer.appendChild(ring); setTimeout(()=>ring.remove(),550);
+      for(let i=0;i<18;i++){
+        const spark=document.createElement('i'); spark.className='cw-spark';
+        const a=Math.random()*Math.PI*2, dist=35+Math.random()*75;
+        spark.style.left=`${x}px`;spark.style.top=`${y}px`;spark.style.color=skill.color;spark.style.background='currentColor';
+        spark.style.setProperty('--cw-tx',`${Math.cos(a)*dist}px`);spark.style.setProperty('--cw-ty',`${Math.sin(a)*dist}px`);
+        layer.appendChild(spark);setTimeout(()=>spark.remove(),600);
+      }
+    }
+  }
+  showFloatingText('battleArenaBox', `${skill.icon} ${skill.name}!`, skill.color, true, 27, 24);
+}
+
 function getTrialBossData(index = state.trialBossIndex || 0) {
   return TRIAL_BOSS_STAGES[Math.max(0, Math.min(TRIAL_BOSS_STAGES.length - 1, Number(index) || 0))];
 }
@@ -2027,8 +2110,8 @@ function setupTrialBoss(index = state.trialBossIndex || 0) {
   battleState.enemyIsBoss = true;
   battleState.enemyHp = maxHp;
   battleState.enemyMaxHp = maxHp;
-  /* 참고본 보스전의 적 반격은 없었으므로 새 모드에서도 기존 플레이어 밸런스를 바꾸지 않는다. */
-  battleState.enemyAtk = 0;
+  /* 시련 보스도 고유 패턴으로 공격합니다. 플레이어 최대 HP에 비례해 과도한 원킬을 방지합니다. */
+  battleState.enemyAtk = Math.max(1, Math.floor(getPlayerStats().maxHp * (0.012 + safeIndex * 0.00035)));
   battleState.enemyAttackTimer = 0;
   battleState.enemyAttackCount = 0;
   if (typeof updateTopHUD === 'function') updateTopHUD();
@@ -2271,28 +2354,25 @@ setInterval(() => {
   // 적의 반격은 자동 전투 설정과 별개로 진행됩니다.
   // 일반 몬스터는 2초마다, 보스/PVP 상대는 1초마다 공격합니다.
   battleState.enemyAttackTimer = (battleState.enemyAttackTimer || 0) + 1;
-  const enemyAttackInterval = battleState.enemyIsBoss ? 1 : 2;
+  const enemyAttackInterval = battleState.mode === 'trialBoss' ? 3 : (battleState.enemyIsBoss ? 1 : 2);
   if (battleState.enemyAtk > 0 && battleState.enemyHp > 0 && battleState.enemyAttackTimer >= enemyAttackInterval) {
     battleState.enemyAttackTimer = 0;
     battleState.enemyAttackCount = (battleState.enemyAttackCount || 0) + 1;
 
     // 체력 성장 및 인테리어 체력 보너스를 방어력으로 일부 환산
     const defenseRate = Math.min(0.65, 0.08 + (state.stats.hpLv || 0) * 0.003 + (ib.hp || 0) / 500);
-    const isSpecial = battleState.enemyIsBoss && battleState.enemyAttackCount % 4 === 0;
+    // 일반 몬스터는 4회, 보스는 5회 공격마다 전용 스킬을 발동합니다.
+    const skillEvery = battleState.enemyIsBoss ? 5 : 4;
+    const isSpecial = battleState.mode !== 'pvp' && battleState.enemyAttackCount % skillEvery === 0;
     const attackPower = Math.max(1, Math.floor(
-      battleState.enemyAtk * (isSpecial ? 2.2 : 1) * (1 - defenseRate)
+      battleState.enemyAtk * (isSpecial ? (battleState.enemyIsBoss ? 2.0 : 1.75) : 1) * (1 - defenseRate)
     ));
+    const enemySkill = isSpecial ? getEnemySkillData() : null;
 
     battleState.playerHp = Math.max(0, battleState.playerHp - attackPower);
     if (activeTab === 'battle') {
-      showFloatingText(
-        'battleArenaBox',
-        `${isSpecial ? '💥 강력한 일격! ' : '💢 피격! '}-${formatNum(attackPower)}`,
-        isSpecial ? '#fb7185' : '#fda4af',
-        isSpecial,
-        26,
-        48
-      );
+      if (isSpecial) triggerEnemySkillImpact(enemySkill, attackPower);
+      else showFloatingText('battleArenaBox', `💢 피격! -${formatNum(attackPower)}`, '#fda4af', false, 26, 48);
       const playerSprite = document.getElementById('battlePlayerSprite');
       if (playerSprite) {
         playerSprite.classList.remove('anim-hit');
@@ -2677,7 +2757,7 @@ function renderActiveTab() {
     const enemyVisual = battleState.mode === 'pvp'
       ? getCharacterSVG(battleState.enemyEvoStage || 3, true)
       : battleState.mode === 'trialBoss'
-        ? `<div class="w-full h-full flex items-center justify-center text-6xl sm:text-7xl drop-shadow-[0_0_18px_rgba(244,114,182,.75)]">${getTrialBossData().emoji}</div>`
+        ? getTrialBossPortraitSVG(getTrialBossData())
         : getMonsterSVG(battleState.enemyType);
 
     root.innerHTML = `
@@ -2758,7 +2838,7 @@ function renderActiveTab() {
         <div id="battleArenaBox" onclick="handleBattleArenaAttack(event)" class="relative h-52 sm:h-60 rounded-2xl overflow-hidden border-2 ${battleState.enemyIsBoss ? 'border-rose-500/60' : 'border-purple-500/40'} bg-gradient-to-b from-indigo-950 via-slate-900 to-black flex items-center justify-between px-4 sm:px-10">
           <canvas id="battleFxCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-30"></canvas>\n          <div id="battleImpactLayer" class="absolute inset-0 pointer-events-none overflow-hidden z-40"></div>
 
-          <div class="relative z-10 flex flex-col items-center w-28 sm:w-36">
+          <div id="battlePlayerSprite" class="relative z-10 flex flex-col items-center w-28 sm:w-36">
             <div class="w-24 h-24 sm:w-32 sm:h-32 anim-float">${getCharacterSVG(evo.stage)}</div>
             <div class="w-full bg-slate-950/90 p-1.5 rounded-xl border border-cyan-400/40 mt-1">
               <div class="flex justify-between text-[10px] font-bold text-cyan-200 mb-0.5">
