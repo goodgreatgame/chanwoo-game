@@ -190,6 +190,18 @@
 .sk-cutin-n{font-size:17px;font-weight:900;color:#fff;text-shadow:0 0 10px var(--sk-c)}
 @keyframes skCut{0%{transform:translateX(-100%);opacity:0}18%{transform:translateX(0);opacity:1}80%{transform:translateX(0);opacity:1}100%{transform:translateX(100%);opacity:0}}
 </style>
+
+<style id="cw-cute-rpg-art-polish">
+/* 이찬우 키우기 치비 RPG 보스 아트 프레임 개선: 전투/저장 로직과 독립 */
+.cw-trial-boss-art{display:block;width:100%;height:100%;object-fit:contain;border-radius:1.15rem;filter:drop-shadow(0 8px 12px rgba(0,0,0,.48)) saturate(1.12);}
+.cw-trial-boss-art-frame{position:relative;isolation:isolate;border:2px solid rgba(216,180,254,.72);border-radius:1.35rem;background:radial-gradient(ellipse at 50% 28%,rgba(196,181,253,.24),rgba(30,20,70,.55) 58%,rgba(8,6,24,.94));box-shadow:inset 0 0 24px rgba(168,85,247,.22),0 0 22px rgba(168,85,247,.22);overflow:hidden;}
+.cw-trial-boss-art-frame:before{content:"✦  ✧       ✦";position:absolute;inset:8px 10px auto;color:rgba(253,230,138,.88);font-size:13px;letter-spacing:12px;text-shadow:0 0 9px #c4b5fd;pointer-events:none;z-index:2;animation:cwBossGlimmer 3.4s ease-in-out infinite;}
+.cw-trial-boss-art-frame:after{content:"";position:absolute;inset:auto 8% 5%;height:16%;border-radius:50%;background:radial-gradient(ellipse,rgba(167,139,250,.32),transparent 72%);filter:blur(5px);pointer-events:none;z-index:-1;}
+@keyframes cwBossGlimmer{0%,100%{opacity:.48;transform:translateY(0)}50%{opacity:1;transform:translateY(3px)}}
+/* 모바일에서도 캐릭터 비율과 둥근 프레임 유지 */
+@media(max-width:480px){.cw-trial-boss-art{border-radius:1rem}.cw-trial-boss-art-frame{border-radius:1.1rem}}
+</style>
+
 </head>
 <body class="flex flex-col items-center justify-start pb-6">
 
@@ -2030,12 +2042,12 @@ function getTrialBossPortraitSVG(data = getTrialBossData()) {
   const customImg = (data && data.bossImg) || TRIAL_BOSS_GENERATED_IMGS[stageNum];
   if (customImg) {
     const safeName = String((data && data.bossName) || '시련 보스').replace(/[&<>"']/g, '');
-    return `<img src="${customImg}" alt="${safeName}" draggable="false" class="w-full h-full object-contain rounded-2xl pointer-events-none select-none" />`;
+    return `<img src="${customImg}" alt="${safeName}" draggable="false" class="cw-trial-boss-art w-full h-full object-contain rounded-2xl pointer-events-none select-none" />`;
   }
   const coopArts = Array.isArray(window.__COOP_RAID_BOSS_ART) ? window.__COOP_RAID_BOSS_ART : [];
   if (coopArts[stageNum - 1]) {
     const safeName = String((data && data.bossName) || '시련 보스').replace(/[&<>"']/g, '');
-    return `<img src="${coopArts[stageNum - 1]}" alt="${safeName}" draggable="false" class="w-full h-full object-contain rounded-2xl pointer-events-none select-none" />`;
+    return `<img src="${coopArts[stageNum - 1]}" alt="${safeName}" draggable="false" class="cw-trial-boss-art w-full h-full object-contain rounded-2xl pointer-events-none select-none" />`;
   }
   const palettes = [
     ['#0e7490','#67e8f9','#164e63'], ['#4338ca','#c4b5fd','#1e1b4b'],
@@ -2047,7 +2059,7 @@ function getTrialBossPortraitSVG(data = getTrialBossData()) {
   ];
   const [a, b, c] = palettes[(stageNum - 1) % palettes.length];
   const uid = `tb_${stageNum}_${Math.floor(Math.random()*99999)}`;
-  return `<svg viewBox="0 0 180 180" class="w-full h-full" role="img" aria-label="${String(data.bossName||'시련 보스').replace(/[&<>"]/g,'')}">
+  return `<svg viewBox="0 0 180 180" class="cw-trial-boss-art w-full h-full" role="img" aria-label="${String(data.bossName||'시련 보스').replace(/[&<>"]/g,'')}">
     <defs><radialGradient id="${uid}"><stop offset="0%" stop-color="${b}" stop-opacity=".95"/><stop offset="65%" stop-color="${a}" stop-opacity=".55"/><stop offset="100%" stop-color="${c}" stop-opacity=".08"/></radialGradient></defs>
     <circle cx="90" cy="90" r="82" fill="url(#${uid})"/><circle cx="90" cy="90" r="66" fill="none" stroke="${b}" stroke-width="2" opacity=".7" stroke-dasharray="7 5"/>
     <path d="M35 65 L18 30 L58 48 M145 65 L162 30 L122 48" fill="${a}" stroke="${b}" stroke-width="4" opacity=".95"/>
