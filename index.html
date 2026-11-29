@@ -4233,7 +4233,7 @@ const COOP_TEACHER_LOOT = {
   6:{name:'김성진 선생님',title:'홍염 격투 장갑',icon:'🥊',grade:'전설',desc:'공격력 +6%',gold:24000,gems:22,xp:12000,material:'홍염의 파편',chance:0.35},
   7:{name:'정재균 선생님',title:'비전 마도서',icon:'📘',grade:'신화',desc:'최대 HP +7%',gold:32000,gems:28,xp:16000,material:'비전 잉크',chance:0.35},
   8:{name:'범인권 선생님',title:'천뢰의 심장',icon:'⚡',grade:'신화',desc:'치명타 확률 +4%',gold:42000,gems:35,xp:21000,material:'천뢰 결정',chance:0.35},
-  9:{name:'한재철 선생님',title:'시간군주의 왕관',icon:'👑',grade:'초월',desc:'보스 피해 +10%',gold:60000,gems:50,xp:30000,material:'시간의 핵',chance:0.35}
+  9:{name:'김영옥',title:'시간군주의 왕관',icon:'👑',grade:'초월',desc:'보스 피해 +10%',gold:60000,gems:50,xp:30000,material:'시간의 핵',chance:0.35}
 };
 function coopLootState(){ if(!Array.isArray(state.coopBossLoot)) state.coopBossLoot=[]; return state.coopBossLoot; }
 function coopBossArt(stage){ return COOP_TEACHER_BOSS_ART[Number(stage)-5] || ''; }
@@ -4627,7 +4627,7 @@ const COOP_TEACHER_BOSSES = [
   { stage_no: 6, boss_name: '김성진 선생님', max_hp: 1200000, time_limit: 360, defense_pct: 10 },
   { stage_no: 7, boss_name: '정재균 선생님', max_hp: 1600000, time_limit: 390, defense_pct: 12 },
   { stage_no: 8, boss_name: '범인권 선생님', max_hp: 2100000, time_limit: 390, defense_pct: 14 },
-  { stage_no: 9, boss_name: '한재철 선생님', max_hp: 2750000, time_limit: 420, defense_pct: 16 }
+  { stage_no: 9, boss_name: '김영옥', max_hp: 2750000, time_limit: 420, defense_pct: 16 }
 ];
 // 협동 레이드 스킬 UI 상태. 실제 MP/쿨타임 판정은 coop_attack_boss RPC가 최종 처리합니다.
 let coopSkillMp = 200;
@@ -4816,9 +4816,10 @@ AXO.coopSkill = async function (skillId) {
     else coopSkillCooldowns[skillId] = Date.now() + sk.cd * 1000;
     const actual = Number(result && result.damage) || 0;
     showToast(`${sk.icon} ${sk.name} [${sk.grade}]! ${nf(actual)} 피해${result && result.critical ? ' · 치명타!' : ''}`);
-    if (actual > 0) coopShowSkillImpact(sk, actual);
     if (result && result.heal) showToast(`💚 체력 ${nf(result.heal)} 회복!`);
     await coopLoad();
+    // 화면을 다시 그린 뒤 임팩트를 표시해야 coopLoad()에 의해 지워지지 않습니다.
+    if (actual > 0) coopShowSkillImpact(sk, actual);
   } catch (e) { coopError(e); }
   finally { coopBusy = false; }
 };
@@ -4954,7 +4955,7 @@ const COOP_TEACHER_LOOT = {
   6:{name:'김성진 선생님',title:'홍염 격투 장갑',icon:'🥊',grade:'전설',desc:'공격력 +6%',gold:24000,gems:22,xp:12000,material:'홍염의 파편',chance:0.35},
   7:{name:'정재균 선생님',title:'비전 마도서',icon:'📘',grade:'신화',desc:'최대 HP +7%',gold:32000,gems:28,xp:16000,material:'비전 잉크',chance:0.35},
   8:{name:'범인권 선생님',title:'천뢰의 심장',icon:'⚡',grade:'신화',desc:'치명타 확률 +4%',gold:42000,gems:35,xp:21000,material:'천뢰 결정',chance:0.35},
-  9:{name:'한재철 선생님',title:'시간군주의 왕관',icon:'👑',grade:'초월',desc:'보스 피해 +10%',gold:60000,gems:50,xp:30000,material:'시간의 핵',chance:0.35}
+  9:{name:'김영옥',title:'시간군주의 왕관',icon:'👑',grade:'초월',desc:'보스 피해 +10%',gold:60000,gems:50,xp:30000,material:'시간의 핵',chance:0.35}
 };
 function coopLootState(){ if(!Array.isArray(state.coopBossLoot)) state.coopBossLoot=[]; return state.coopBossLoot; }
 function coopBossArt(stage){ return COOP_TEACHER_BOSS_ART[Number(stage)-5] || ''; }
