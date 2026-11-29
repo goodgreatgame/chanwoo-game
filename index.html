@@ -4316,7 +4316,15 @@ const COOP_TEACHER_LOOT = {
   9:{name:'김영옥',title:'시간군주의 왕관',icon:'👑',grade:'초월',desc:'보스 피해 +10%',gold:60000,gems:50,xp:30000,material:'시간의 핵',chance:0.35}
 };
 function coopLootState(){ if(!Array.isArray(state.coopBossLoot)) state.coopBossLoot=[]; return state.coopBossLoot; }
-function coopBossArt(stage){ return COOP_TEACHER_BOSS_ART[Number(stage)-5] || ''; }
+function coopBossArt(stage){
+  const n=Number(stage), saved=COOP_TEACHER_BOSS_ART[n-5];
+  if(saved) return saved;
+  const palettes={1:['#38bdf8','#1e3a8a','#f8d7bd'],2:['#c084fc','#581c87','#f4c7a1'],3:['#fbbf24','#92400e','#eec6a5'],4:['#34d399','#064e3b','#f1c9a8'],9:['#f472b6','#701a75','#f2c6a7']};
+  const [a,b,skin]=palettes[n]||['#818cf8','#312e81','#efc5a5'];
+  const mark=({1:'✦',2:'❖',3:'⚡',4:'⬟',9:'♛'})[n]||'✧';
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 440"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="${b}"/><stop offset="1" stop-color="#090b24"/></linearGradient><linearGradient id="robe" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><radialGradient id="glow"><stop stop-color="${a}" stop-opacity=".8"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient></defs><rect width="360" height="440" rx="28" fill="url(#bg)"/><circle cx="180" cy="180" r="160" fill="url(#glow)"/><path d="M35 390 Q180 260 325 390 L345 440 H15Z" fill="${a}" opacity=".18"/><circle cx="180" cy="175" r="105" fill="none" stroke="${a}" stroke-width="4" opacity=".55"/><path d="M88 440 Q98 300 180 292 Q262 300 272 440Z" fill="url(#robe)" stroke="${a}" stroke-width="5"/><path d="M125 145 Q115 58 180 55 Q250 60 236 153 L225 190 H132Z" fill="#241b2c"/><ellipse cx="180" cy="176" rx="67" ry="82" fill="${skin}"/><path d="M113 158 Q111 72 180 68 Q250 72 247 157 Q222 120 181 124 Q145 123 113 158Z" fill="#29202a"/><path d="M140 174h27m26 0h27" stroke="#33263a" stroke-width="8" stroke-linecap="round"/><circle cx="153" cy="178" r="5" fill="#211b2b"/><circle cx="207" cy="178" r="5" fill="#211b2b"/><path d="M166 220 Q180 230 194 220" fill="none" stroke="#9a4f55" stroke-width="5" stroke-linecap="round"/><path d="M143 300 L180 350 L217 300" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="8"/><path d="M180 22 L193 52 L226 56 L202 78 L208 110 L180 94 L152 110 L158 78 L134 56 L167 52Z" fill="${a}" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><text x="180" y="410" font-size="30" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold">${mark} STAGE ${n}</text></svg>`;
+  return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg);
+}
 function coopBossEmoji(stage){ return ({1:'👩‍🏫',2:'📚',3:'⚡',4:'🛡️',5:'🧑‍🏫',6:'🥋',7:'🧙‍♂️',8:'⚡',9:'👑'})[Number(stage)] || '👹'; }
 function coopBossLootCard(stage){
   const d=COOP_TEACHER_LOOT[Number(stage)]; if(!d)return '';
@@ -5048,7 +5056,15 @@ const COOP_TEACHER_LOOT = {
   9:{name:'김영옥',title:'시간군주의 왕관',icon:'👑',grade:'초월',desc:'보스 피해 +10%',gold:60000,gems:50,xp:30000,material:'시간의 핵',chance:0.35}
 };
 function coopLootState(){ if(!Array.isArray(state.coopBossLoot)) state.coopBossLoot=[]; return state.coopBossLoot; }
-function coopBossArt(stage){ return COOP_TEACHER_BOSS_ART[Number(stage)-5] || ''; }
+function coopBossArt(stage){
+  const n=Number(stage), saved=COOP_TEACHER_BOSS_ART[n-5];
+  if(saved) return saved;
+  const palettes={1:['#38bdf8','#1e3a8a','#f8d7bd'],2:['#c084fc','#581c87','#f4c7a1'],3:['#fbbf24','#92400e','#eec6a5'],4:['#34d399','#064e3b','#f1c9a8'],9:['#f472b6','#701a75','#f2c6a7']};
+  const [a,b,skin]=palettes[n]||['#818cf8','#312e81','#efc5a5'];
+  const mark=({1:'✦',2:'❖',3:'⚡',4:'⬟',9:'♛'})[n]||'✧';
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 440"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="${b}"/><stop offset="1" stop-color="#090b24"/></linearGradient><linearGradient id="robe" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><radialGradient id="glow"><stop stop-color="${a}" stop-opacity=".8"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient></defs><rect width="360" height="440" rx="28" fill="url(#bg)"/><circle cx="180" cy="180" r="160" fill="url(#glow)"/><path d="M35 390 Q180 260 325 390 L345 440 H15Z" fill="${a}" opacity=".18"/><circle cx="180" cy="175" r="105" fill="none" stroke="${a}" stroke-width="4" opacity=".55"/><path d="M88 440 Q98 300 180 292 Q262 300 272 440Z" fill="url(#robe)" stroke="${a}" stroke-width="5"/><path d="M125 145 Q115 58 180 55 Q250 60 236 153 L225 190 H132Z" fill="#241b2c"/><ellipse cx="180" cy="176" rx="67" ry="82" fill="${skin}"/><path d="M113 158 Q111 72 180 68 Q250 72 247 157 Q222 120 181 124 Q145 123 113 158Z" fill="#29202a"/><path d="M140 174h27m26 0h27" stroke="#33263a" stroke-width="8" stroke-linecap="round"/><circle cx="153" cy="178" r="5" fill="#211b2b"/><circle cx="207" cy="178" r="5" fill="#211b2b"/><path d="M166 220 Q180 230 194 220" fill="none" stroke="#9a4f55" stroke-width="5" stroke-linecap="round"/><path d="M143 300 L180 350 L217 300" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="8"/><path d="M180 22 L193 52 L226 56 L202 78 L208 110 L180 94 L152 110 L158 78 L134 56 L167 52Z" fill="${a}" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><text x="180" y="410" font-size="30" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold">${mark} STAGE ${n}</text></svg>`;
+  return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg);
+}
 function coopBossEmoji(stage){ return ({1:'👩‍🏫',2:'📚',3:'⚡',4:'🛡️',5:'🧑‍🏫',6:'🥋',7:'🧙‍♂️',8:'⚡',9:'👑'})[Number(stage)] || '👹'; }
 function coopBossLootCard(stage){
   const d=COOP_TEACHER_LOOT[Number(stage)]; if(!d)return '';
