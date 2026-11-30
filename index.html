@@ -5522,5 +5522,149 @@ getPlayerStats=function(){
 })();
 </script>
 
+<script>
+/* CHANWOO SHOWCASE UPDATE: summon cinematics, collection gallery, boss entrance */
+(() => {
+  'use strict';
+  if (typeof state === 'undefined' || typeof saveGame !== 'function' || typeof TABS === 'undefined') return;
+  if (window.__chanwooShowcaseInstalled) return;
+  window.__chanwooShowcaseInstalled = true;
+
+  const escShow = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ownedSkinIndexes = () => {
+    try { const a = AX(); return Array.isArray(a.ownedSkins) ? a.ownedSkins : [0]; }
+    catch (_) { return [0]; }
+  };
+  const skinImage = (skin) => skin && skin.art
+    ? `<img src="${skin.art}" alt="${escShow(skin.name)}" class="w-full h-full object-cover rounded-xl" loading="lazy">`
+    : `<div class="text-5xl">${escShow(skin?.icon || '🧙')}</div>`;
+  const gradeColor = (grade) => ({일반:'border-slate-500',고급:'border-emerald-400',희귀:'border-sky-400',영웅:'border-violet-400',전설:'border-amber-400',신화:'border-fuchsia-400',초월:'border-rose-300'}[grade] || 'border-slate-600');
+
+  function renderShowcase() {
+    const root = document.getElementById('tabContent');
+    if (!root) return;
+    const owned = ownedSkinIndexes();
+    const ax = AX();
+    const pets = Array.isArray(PETS_DB) ? PETS_DB : [];
+    const ownedPets = Array.isArray(state.ownedPets) ? state.ownedPets : [];
+    const equippedSkin = SKINS[ax.equippedSkin] || SKINS[0];
+    const equippedPet = pets.find(p => p.id === state.equippedPet);
+    const skinsHtml = owned.map(i => {
+      const s = SKINS[i]; if (!s) return '';
+      const eq = i === ax.equippedSkin;
+      return `<article class="show-card ${gradeColor(s.rarity)} ${eq?'show-equipped':''}">
+        <div class="show-art">${skinImage(s)}</div>
+        <div class="text-xs font-black truncate">${escShow(s.name)}</div>
+        <div class="text-[10px] text-amber-200">${escShow(s.rarity)} · 공격 보너스 +${Math.round((s.bonus||0)*100)}%</div>
+        ${eq?'<div class="text-[10px] text-emerald-300 font-black">현재 장착 중</div>':`<button class="show-small-btn" onclick="AXA.equipSkin(${Number(i)})">장착하기</button>`}
+      </article>`;
+    }).join('');
+    const petsHtml = pets.map(p => {
+      const has = ownedPets.includes(p.id), eq = state.equippedPet === p.id;
+      const art = p.art ? `<img src="${p.art}" alt="${escShow(p.name)}" class="w-full h-full object-contain">` : `<div class="text-4xl">${p.icon || '🐾'}</div>`;
+      return `<article class="show-card ${gradeColor(p.grade)} ${eq?'show-equipped':''} ${has?'':'show-locked'}">
+        <div class="show-art">${has?art:'<div class="text-4xl opacity-50">🔒</div>'}</div>
+        <div class="text-xs font-black truncate">${has?escShow(p.name):'미발견 펫'}</div>
+        <div class="text-[10px] text-amber-200">${escShow(p.grade||'특별')} · ${has?escShow(p.short||p.desc||'고유 능력 보유'):'소환으로 발견하세요'}</div>
+        ${eq?'<div class="text-[10px] text-emerald-300 font-black">동행 중</div>':has?`<button class="show-small-btn" onclick="equipPet('${escShow(p.id)}')">동행하기</button>`:'<div class="text-[10px] text-slate-500">미보유</div>'}
+      </article>`;
+    }).join('');
+    const weaponDb = (typeof WEAPONS_DB!=='undefined' && Array.isArray(WEAPONS_DB)) ? WEAPONS_DB : [];
+    const ownedWeapons = Array.isArray(state.ownedWeapons) ? state.ownedWeapons : [];
+    const weaponsHtml = ownedWeapons.map(id => {
+      const w = weaponDb.find(x => x.id === id); if (!w) return '';
+      const eq = state.equippedWeapon === id;
+      return `<article class="show-card ${gradeColor(w.grade)} ${eq?'show-equipped':''}"><div class="show-art weapon-art grade-${String(w.grade).replace(/[^a-zA-Z0-9가-힣]/g,'')}"><div class="weapon-glow">${escShow(w.icon||'⚔️')}</div></div><div class="text-xs font-black truncate">${escShow(w.name)}</div><div class="text-[10px] text-amber-200">${escShow(w.grade)} · 공격력 ${Number(w.atk||0).toLocaleString('ko-KR')}</div>${eq?'<div class="text-[10px] text-emerald-300 font-black">장착 중</div>':'<div class="text-[10px] text-slate-500">보유 장비</div>'}</article>`;
+    }).join('');
+    const ownedCount = owned.length;
+    root.innerHTML = `<div class="flex flex-col gap-3 showcase-page">
+      <section class="show-hero">
+        <div class="text-[10px] tracking-[.28em] font-black text-cyan-200">CHANWOO COLLECTION HALL</div>
+        <h2 class="font-game text-2xl mt-1">✨ 소환의 전당</h2>
+        <p class="text-xs text-indigo-100 mt-1">새로운 동료와 전설의 모습을 모으고, 등장 연출을 즐겨보세요!</p>
+        <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+          <div class="show-stat"><b>${ownedCount}/${SKINS.length}</b><span>보유 스킨</span></div>
+          <div class="show-stat"><b>${ownedPets.length}/${pets.length}</b><span>보유 펫</span></div>
+          <div class="show-stat"><b>💎 ${Number(state.gem||0).toLocaleString('ko-KR')}</b><span>보석</span></div>
+        </div>
+      </section>
+      <section class="show-feature">
+        <div class="flex items-center justify-between gap-2"><div><div class="text-[10px] text-amber-200 font-black">MY LEGENDARY LOOK</div><h3 class="font-game text-lg">👑 나의 대표 스킨</h3><p class="text-[11px] text-slate-300">${escShow(equippedSkin.name)} · ${escShow(equippedSkin.rarity)}</p></div><button class="show-small-btn" onclick="switchTab('skin')">스킨 도감 보기</button></div>
+        <div class="show-current-skin">${skinImage(equippedSkin)}</div>
+      </section>
+      <section class="show-feature">
+        <div class="flex items-center justify-between"><div><div class="text-[10px] text-cyan-200 font-black">SUMMON CINEMATIC</div><h3 class="font-game text-lg">🎆 특별 소환</h3><p class="text-[11px] text-slate-300">소환 연출 후 기존 확률과 보상으로 뽑습니다.</p></div><div class="text-3xl">🔮</div></div>
+        <div class="grid grid-cols-2 gap-2 mt-3"><button class="show-main-btn from-fuchsia-600 to-violet-600" onclick="showSummonCinematic('skin',1)">👑 스킨 1회 소환 · 💎60</button><button class="show-main-btn from-pink-600 to-rose-600" onclick="showSummonCinematic('skin',10)">✨ 스킨 10회 소환 · 💎540</button><button class="show-main-btn from-cyan-600 to-blue-600" onclick="showSummonCinematic('pet',1)">🐾 펫 1회 소환 · 💎80</button><button class="show-main-btn from-blue-700 to-indigo-700" onclick="showSummonCinematic('pet',10)">🌟 펫 10회 소환 · 💎800</button><button class="show-main-btn from-amber-600 to-orange-600" onclick="showSummonCinematic('weapon',1)">⚔️ 무기 소환 · 💎50</button><button class="show-main-btn from-violet-600 to-indigo-700" onclick="showSummonCinematic('skill',1)">✨ 스킬 소환 · 💎120</button></div>
+      </section>
+      <section class="show-feature">
+        <div class="flex items-center justify-between"><div><div class="text-[10px] text-amber-200 font-black">WEAPON VAULT</div><h3 class="font-game text-lg">⚔️ 등급별 장비 보관함</h3><p class="text-[10px] text-slate-400">등급이 높을수록 더 강한 빛과 테두리로 표시됩니다.</p></div><button class="show-small-btn" onclick="switchTab('gacha')">무기 소환</button></div>
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2">${weaponsHtml || '<p class="text-xs text-slate-400">보유 장비가 없습니다.</p>'}</div>
+      </section>
+      <section class="show-feature">
+        <div class="flex items-center justify-between"><div><div class="text-[10px] text-fuchsia-200 font-black">PET COMPANIONS</div><h3 class="font-game text-lg">🐾 나의 동료 펫</h3></div><button class="show-small-btn" onclick="switchTab('pet')">펫 관리</button></div>
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2">${petsHtml}</div>
+      </section>
+      <section class="show-feature">
+        <div class="flex items-center justify-between"><div><div class="text-[10px] text-amber-200 font-black">SKIN ARCHIVE</div><h3 class="font-game text-lg">🧥 보유 스킨 컬렉션</h3></div><button class="show-small-btn" onclick="switchTab('skin')">전체 도감</button></div>
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2">${skinsHtml || '<p class="text-xs text-slate-400">아직 보유한 스킨이 없어요.</p>'}</div>
+      </section>
+      <section class="show-feature show-boss-feature">
+        <div class="text-[10px] text-rose-200 font-black">BOSS ARRIVAL SHOW</div><h3 class="font-game text-lg">⚔️ 레이드 보스 등장 연출</h3><p class="text-[11px] text-slate-300">전투 시작 전 보스가 화면을 가득 채우며 등장합니다.</p>
+        <button class="show-main-btn from-rose-600 to-orange-500 w-full mt-3" onclick="showBossEntrance()">🌩️ 보스 등장 연출 보기</button>
+      </section>
+    </div>`;
+  }
+
+  function cinematicOverlay(kind, title, subtitle, icon='✨') {
+    const old = document.getElementById('chanwoo-cinematic'); if (old) old.remove();
+    const el = document.createElement('div'); el.id='chanwoo-cinematic'; el.className='cinematic-backdrop';
+    el.innerHTML=`<div class="cinematic-rays"></div><div class="cinematic-content ${kind}"><div class="cinematic-orbit">${icon}</div><div class="cinematic-kicker">${kind==='boss'?'DANGER APPROACHING':'SUMMONING...'}</div><div class="cinematic-title">${escShow(title)}</div><div class="cinematic-sub">${escShow(subtitle)}</div><div class="cinematic-progress"><i></i></div></div>`;
+    document.body.appendChild(el);
+    return el;
+  }
+
+  window.showSummonCinematic = function(kind, count) {
+    const costs = {skin:count===10?540:60, pet:80*count, weapon:50*count, skill:120*count, furniture:70*count};
+    const cost = costs[kind] ?? 999999;
+    if (Number(state.gem||0) < cost) { showToast?.(`💎 보석이 부족해요. (${cost}개 필요)`); return; }
+    const titles = {skin:'운명의 스킨 소환',pet:'신수 펫 소환',weapon:'전설 무기 소환',skill:'비전 스킬 소환',furniture:'마이룸 가구 소환'};
+    const icons = {skin:'👑',pet:'🐉',weapon:'⚔️',skill:'🔮',furniture:'🏛️'};
+    const title = titles[kind] || '차원의 소환';
+    const el = cinematicOverlay('summon', title, '차원의 문이 열리고 있습니다...', icons[kind]||'✨');
+    setTimeout(() => {
+      el.classList.add('cinematic-burst');
+      setTimeout(() => {
+        el.remove();
+        if (kind==='skin') AXA.pullSkin(count);
+        else pullGacha(kind, count);
+      }, 420);
+    }, 1150);
+  };
+
+  window.showBossEntrance = function() {
+    const a = state.appFun || {};
+    const tier = Math.max(1, Number(a.bossTier)||1);
+    const bosses = (typeof RAIDS!=='undefined' && Array.isArray(RAIDS)) ? RAIDS : [];
+    const b = bosses[(tier-1)%Math.max(1,bosses.length)] || ['차원의 파괴자','🐲'];
+    const el = cinematicOverlay('boss', b[0], `보스 단계 ${tier} · 전투를 준비하세요!`, b[1]||'🐲');
+    setTimeout(()=>{ el.classList.add('cinematic-burst'); setTimeout(()=>{el.remove(); if (typeof switchTab==='function') switchTab('festival');},700); },1800);
+  };
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .showcase-page{padding-bottom:12px}.show-hero{position:relative;overflow:hidden;border:1px solid #8b5cf6;border-radius:20px;padding:18px;background:radial-gradient(circle at 85% 20%,#6d28d9 0,transparent 35%),linear-gradient(135deg,#171044,#172554 55%,#111827);box-shadow:0 12px 34px #4c1d9540}.show-hero:after{content:'✦';position:absolute;right:20px;top:22px;font-size:62px;color:#c4b5fd55;animation:showFloat 3s ease-in-out infinite}.show-stat{background:#02061770;border:1px solid #ffffff20;border-radius:12px;padding:9px 4px}.show-stat b{display:block;font-size:14px;color:#fff}.show-stat span{display:block;font-size:9px;color:#c4b5fd;margin-top:2px}.show-feature{border:1px solid #475569;border-radius:17px;padding:13px;background:linear-gradient(145deg,#111827,#0f172a)}.show-current-skin{height:180px;max-width:220px;margin:10px auto 0;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 18px #a78bfa77);animation:showFloat 3.2s ease-in-out infinite}.show-current-skin img{height:100%;width:100%;object-fit:contain;border-radius:14px}.show-card{min-width:0;border:1px solid;border-radius:13px;padding:7px;background:#020617aa;text-align:center;overflow:hidden}.show-art{height:82px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;overflow:hidden;border-radius:9px;background:radial-gradient(circle,#334155,#0f172a)}.show-art img{max-height:100%;max-width:100%;object-fit:contain}.show-equipped{box-shadow:0 0 14px #34d39955;border-color:#34d399!important}.weapon-art{position:relative}.weapon-glow{font-size:40px;filter:drop-shadow(0 0 7px #fff) drop-shadow(0 0 13px #fbbf24);animation:weaponPulse 2s ease-in-out infinite}.grade-일반 .weapon-glow{filter:drop-shadow(0 0 4px #94a3b8)}.grade-희귀 .weapon-glow{filter:drop-shadow(0 0 9px #38bdf8)}.grade-영웅 .weapon-glow{filter:drop-shadow(0 0 11px #a78bfa)}.grade-전설 .weapon-glow{filter:drop-shadow(0 0 13px #fbbf24)}.grade-신화 .weapon-glow{filter:drop-shadow(0 0 16px #e879f9)}.grade-초월 .weapon-glow{filter:drop-shadow(0 0 18px #fb7185)}.show-locked{opacity:.62;filter:grayscale(.65)}.show-small-btn{border:1px solid #64748b;background:#334155;color:#fff;border-radius:9px;padding:5px 8px;font-size:10px;font-weight:800;margin-top:5px}.show-main-btn{background-image:linear-gradient(110deg,var(--tw-gradient-stops));color:white;border-radius:12px;padding:11px 7px;font-size:11px;font-weight:900;box-shadow:0 5px 16px #0005;transition:transform .15s}.show-main-btn:active{transform:scale(.96)}.cinematic-backdrop{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#312e81 0,#090817 65%);animation:cinematicFade .25s ease-out}.cinematic-rays{position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg,#ffffff0a 0deg 5deg,transparent 5deg 15deg);animation:raySpin 12s linear infinite}.cinematic-content{position:relative;text-align:center;padding:26px 18px;max-width:90vw;animation:cinematicPop .65s cubic-bezier(.2,1.5,.4,1)}.cinematic-orbit{font-size:clamp(90px,28vw,150px);line-height:1.2;filter:drop-shadow(0 0 25px #f0abfc);animation:cinematicFloat 1.2s ease-in-out infinite alternate}.cinematic-kicker{font-size:10px;letter-spacing:.35em;font-weight:1000;color:#c4b5fd;margin-top:12px}.cinematic-title{font-family:inherit;font-size:clamp(25px,7vw,40px);font-weight:1000;color:#fff;text-shadow:0 0 18px #a78bfa,0 3px 2px #000;margin-top:7px}.cinematic-sub{font-size:12px;color:#ddd6fe;margin-top:8px}.cinematic-progress{height:4px;background:#ffffff22;border-radius:99px;overflow:hidden;margin:22px auto 0;max-width:220px}.cinematic-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#f0abfc,#fbbf24);animation:cinematicLoad 1.35s ease forwards}.cinematic-content.boss .cinematic-orbit{filter:drop-shadow(0 0 28px #fb7185);animation:bossEntrance .75s cubic-bezier(.15,1.7,.3,1)}.cinematic-content.boss .cinematic-title{text-shadow:0 0 20px #fb7185,0 3px 2px #000}.cinematic-burst{animation:cinematicBurst .4s ease forwards}.cinematic-burst .cinematic-orbit{transform:scale(1.35)}@keyframes showFloat{50%{transform:translateY(-7px)}}@keyframes weaponPulse{50%{transform:scale(1.13) rotate(-4deg)}}@keyframes cinematicFade{from{opacity:0}to{opacity:1}}@keyframes raySpin{to{transform:rotate(360deg)}}@keyframes cinematicPop{from{transform:scale(.35);opacity:0}to{transform:scale(1);opacity:1}}@keyframes cinematicFloat{to{transform:translateY(-12px) rotate(4deg)}}@keyframes cinematicLoad{to{width:100%}}@keyframes bossEntrance{0%{transform:scale(.15) translateY(80px);opacity:0}65%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}@keyframes cinematicBurst{to{opacity:0;transform:scale(1.3)}}
+  `;
+  document.head.appendChild(style);
+
+  if (!TABS.some(t => t.id === 'showcase')) TABS.push({id:'showcase',label:'소환의 전당',icon:'✨'});
+  const previousRenderShowcase = renderActiveTab;
+  renderActiveTab = function() {
+    if (activeTab === 'showcase') { renderShowcase(); return; }
+    return previousRenderShowcase.apply(this, arguments);
+  };
+  try { renderTabBar(); } catch (_) {}
+})();
+
+</script>
 </body>
 </html>
