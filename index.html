@@ -5251,5 +5251,91 @@ getPlayerStats=function(){
 })();
 
 </script>
+<script>
+/* 이찬우 키우기 확장 업데이트 v1: 기존 저장 데이터와 레벨 체계를 유지하는 추가 콘텐츠 */
+(function(){
+  'use strict';
+  const ADVENTURE_VERSION = 1;
+  function adv(){
+    if(!state.adventure || typeof state.adventure !== 'object') state.adventure = {};
+    const a=state.adventure;
+    if(a.version !== ADVENTURE_VERSION) a.version=ADVENTURE_VERSION;
+    if(!a.daily || typeof a.daily !== 'object') a.daily={date:'',base:{kills:0,skills:0,clicks:0,stage:1},claimed:[]};
+    if(!a.weekly || typeof a.weekly !== 'object') a.weekly={week:'',claimed:false};
+    if(!Array.isArray(a.awakened)) a.awakened=[];
+    if(!a.relicLevels || typeof a.relicLevels !== 'object') a.relicLevels={atk:0,hp:0,exp:0};
+    if(!Number.isFinite(a.relicDust)) a.relicDust=0;
+    if(!Number.isFinite(a.waveBest)) a.waveBest=0;
+    if(!Number.isFinite(a.wave)) a.wave=0;
+    if(typeof a.waveActive!=='boolean') a.waveActive=false;
+    return a;
+  }
+  const dayKey=()=>todayKey();
+  const weekKey=()=>{const d=new Date();const x=new Date(d.getFullYear(),0,1);return d.getFullYear()+'-W'+Math.ceil((((d-x)/86400000)+x.getDay()+1)/7)};
+  function rollDaily(){
+    const a=adv(),t=dayKey();
+    if(a.daily.date!==t){a.daily={date:t,base:{kills:state.counters?.kills||0,skills:state.counters?.skillsUsed||0,clicks:state.counters?.clicks||0,stage:state.dungeonStage||1},claimed:[]};}
+    const w=weekKey(); if(a.weekly.week!==w)a.weekly={week:w,claimed:false};
+  }
+  const AWAKENINGS=[30,60,100,200,400,800,1500,3000];
+  const QUESTS=[
+    {id:'kills',name:'몬스터 15마리 처치',icon:'⚔️',goal:15,progress:()=>Math.max(0,(state.counters?.kills||0)-adv().daily.base.kills),gold:500,gem:8,xp:500},
+    {id:'skills',name:'스킬 5회 사용',icon:'✨',goal:5,progress:()=>Math.max(0,(state.counters?.skillsUsed||0)-adv().daily.base.skills),gold:350,gem:10,xp:650},
+    {id:'clicks',name:'스테이지 30회 터치',icon:'👆',goal:30,progress:()=>Math.max(0,(state.counters?.clicks||0)-adv().daily.base.clicks),gold:300,gem:6,xp:450},
+    {id:'stage',name:'던전 2단계 더 진행',icon:'🏰',goal:2,progress:()=>Math.max(0,(state.dungeonStage||1)-adv().daily.base.stage),gold:700,gem:12,xp:800}
+  ];
+  function renderAdventure(){
+    rollDaily(); const a=adv(), p=getPlayerStats();
+    const quests=QUESTS.map(q=>{const n=Math.min(q.goal,q.progress()),done=n>=q.goal,claimed=a.daily.claimed.includes(q.id);return `<div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 flex flex-col gap-2"><div class="flex items-center justify-between gap-2"><b class="text-sm">${q.icon} ${q.name}</b><span class="text-[11px] ${claimed?'text-emerald-300':'text-cyan-300'}">${claimed?'수령 완료':n+'/'+q.goal}</span></div><div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-gradient-to-r from-cyan-500 to-purple-500" style="width:${n/q.goal*100}%"></div></div><div class="flex items-center justify-between text-[11px] text-slate-400"><span>🪙 ${formatNum(q.gold)} · 💎 ${q.gem} · EXP ${formatNum(q.xp)}</span><button class="btn-game px-3 py-1 rounded-lg ${done&&!claimed?'bg-emerald-600':'bg-slate-700 opacity-60'}" onclick="claimAdventureQuest('${q.id}')" ${!done||claimed?'disabled':''}>보상 받기</button></div></div>`}).join('');
+    const next=AWAKENINGS.find((lv,i)=>state.level>=lv&&!a.awakened.includes(i));
+    const unlocked=AWAKENINGS.map((lv,i)=>({lv,i,got:a.awakened.includes(i),ready:state.level>=lv}));
+    const relicNames={atk:'공격의 룬',hp:'수호의 룬',exp:'성장의 룬'};
+    const relics=Object.keys(relicNames).map(k=>{const lv=a.relicLevels[k]||0,cost=2+lv*2;return `<div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-2"><div><b class="text-sm">${({atk:'⚔️',hp:'🛡️',exp:'📘'})[k]} ${relicNames[k]}</b><div class="text-[11px] text-slate-400">Lv.${lv} · ${k==='atk'?'공격력':k==='hp'?'최대 HP':'경험치'} +${lv*(k==='hp'?3:2)}%</div></div><button class="btn-game px-3 py-2 rounded-lg bg-purple-700 text-xs" onclick="upgradeAdventureRelic('${k}')" ${a.relicDust<cost?'disabled':''}>🧩 ${cost}</button></div>`}).join('');
+    document.getElementById('tabContent').innerHTML=`<div class="flex flex-col gap-4">
+      <div class="rounded-2xl p-4 border border-cyan-400/30 bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950"><div class="flex justify-between items-start"><div><div class="text-xs text-cyan-200 font-bold">ADVENTURE UPDATE</div><h2 class="font-game text-xl text-white mt-1">🧭 모험의 전당</h2><p class="text-xs text-slate-300 mt-1">레벨과 기존 장비는 그대로! 새로운 도전에 도전해 보세요.</p></div><div class="text-right text-xs"><div class="text-amber-200">최고 웨이브</div><b class="text-2xl text-white">${a.waveBest}</b></div></div><div class="grid grid-cols-3 gap-2 mt-3 text-center"><div class="bg-black/30 rounded-xl p-2"><div class="text-[10px] text-slate-400">전투력</div><b class="text-amber-300">${formatNum(p.combatPower)}</b></div><div class="bg-black/30 rounded-xl p-2"><div class="text-[10px] text-slate-400">룬 조각</div><b class="text-cyan-300">${a.relicDust}개</b></div><div class="bg-black/30 rounded-xl p-2"><div class="text-[10px] text-slate-400">각성 단계</div><b class="text-purple-300">${a.awakened.length}/8</b></div></div></div>
+      <section class="flex flex-col gap-2"><div class="flex items-center justify-between"><h3 class="font-game text-base text-amber-300">📜 오늘의 일일 의뢰</h3><span class="text-[10px] text-slate-500">매일 자정 초기화</span></div>${quests}</section>
+      <section class="flex flex-col gap-2"><h3 class="font-game text-base text-rose-300">♾️ 무한 웨이브 던전</h3><div class="${CARD} flex flex-col gap-2"><div class="flex items-center justify-between"><b>현재 도전: ${a.waveActive?'웨이브 '+a.wave:'대기 중'}</b><span class="text-xs text-slate-400">5웨이브마다 보스 출현</span></div><p class="text-xs text-slate-300">웨이브가 올라갈수록 적이 강해져요. 5웨이브마다 룬 조각과 보너스 보상을 획득합니다. 패배해도 기존 재화는 잃지 않아요.</p><div class="flex gap-2"><button class="btn-game flex-1 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 font-bold" onclick="startAdventureWave()">${a.waveActive?'도전 계속하기':'⚔️ 웨이브 시작'}</button><button class="btn-game px-4 py-2 rounded-xl bg-slate-700" onclick="stopAdventureWave()">종료</button></div></div></section>
+      <section class="${CARD} flex items-center justify-between gap-3"><div><b class="text-sm text-pink-300">🐾 펫 유대 효과</b><p class="text-[11px] text-slate-400">보유 펫마다 공격력 +2% (최대 +12%) · 현재 ${(Math.min(12,(state.ownedPets||[]).length*2))}%</p></div><button class="btn-game px-3 py-1.5 rounded-lg bg-pink-700 text-xs" onclick="switchTab('pet')">펫 관리</button></section>
+      <section class="flex flex-col gap-2"><h3 class="font-game text-base text-purple-300">🌟 레벨 각성</h3><div class="${CARD}"><p class="text-xs text-slate-300 mb-2">레벨을 초기화하지 않고 특정 레벨 달성 시 영구 능력치를 얻어요. 기존 레벨·경험치·진화는 유지됩니다.</p><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${unlocked.map(x=>`<div class="rounded-lg p-2 text-center border ${x.got?'border-emerald-500/50 bg-emerald-950/30':x.ready?'border-amber-400/50 bg-amber-950/30':'border-slate-700 bg-slate-950/50'}"><div class="text-[10px] text-slate-400">Lv.${x.lv}</div><div class="font-bold text-xs mt-1">${x.got?'각성 완료':x.ready?'각성 가능':'잠김'}</div>${x.ready&&!x.got?`<button class="btn-game mt-2 px-2 py-1 rounded bg-amber-600 text-[10px]" onclick="claimAdventureAwakening(${x.i})">각성</button>`:''}</div>`).join('')}</div></div></section>
+      <section class="flex flex-col gap-2"><div class="flex justify-between items-center"><h3 class="font-game text-base text-cyan-300">🧩 유물 룬 강화</h3><span class="text-xs text-slate-400">5웨이브 보스 보상</span></div>${relics}</section>
+      <section class="${CARD} flex flex-col gap-2"><h3 class="font-game text-sm text-amber-300">🏆 주간 도전</h3><p class="text-xs text-slate-300">무한 웨이브 10단계 또는 던전 10단계 달성</p><div class="flex items-center justify-between"><span class="text-xs">${a.weekly.claimed?'이번 주 보상 수령 완료':(a.waveBest>=10||state.dungeonStage>=10)?'도전 달성!':'도전 진행 중'}</span><button class="btn-game px-3 py-1.5 rounded-lg bg-amber-600 text-xs" onclick="claimAdventureWeekly()" ${(a.weekly.claimed||(a.waveBest<10&&state.dungeonStage<10))?'disabled':''}>주간 보상 받기</button></div></section>
+    </div>`;
+  }
+  function claimAdventureQuest(id){rollDaily();const a=adv(),q=QUESTS.find(x=>x.id===id);if(!q||a.daily.claimed.includes(id)||q.progress()<q.goal)return; a.daily.claimed.push(id);state.gold+=q.gold;state.gem+=q.gem;gainExp(q.xp);showToast(`🎁 의뢰 완료! +${q.gold}G · +${q.gem}💎 · +${q.xp} EXP`);saveGame();updateTopHUD();renderAdventure();}
+  function claimAdventureAwakening(i){const a=adv(),lv=AWAKENINGS[i];if(lv==null||state.level<lv||a.awakened.includes(i))return; a.awakened.push(i);showToast(`🌟 Lv.${lv} 각성 완료! 영구 능력치가 상승했어요.`);saveGame();updateTopHUD();renderAdventure();}
+  function upgradeAdventureRelic(k){const a=adv();if(!['atk','hp','exp'].includes(k))return;const lv=a.relicLevels[k]||0,cost=2+lv*2;if(a.relicDust<cost)return showToast('🧩 룬 조각이 부족합니다.');a.relicDust-=cost;a.relicLevels[k]=lv+1;showToast(`✨ ${k==='atk'?'공격의':k==='hp'?'수호의':'성장의'} 룬 강화 완료!`);saveGame();updateTopHUD();renderAdventure();}
+  function startAdventureWave(){const a=adv();if(a.waveActive){activeTab='battle';renderTabBar();renderActiveTab();return;}a.wave=1;a.waveActive=true;const p=getPlayerStats();battleState.mode='wave';battleState.autoBattle=true;battleState.autoSkill=true;battleState.playerMaxHp=p.maxHp;battleState.playerHp=p.maxHp;battleState.playerMp=battleState.playerMaxMp||100;setupAdventureWaveEnemy();showToast('⚔️ 무한 웨이브 시작! 자동 전투가 진행됩니다.');activeTab='battle';renderTabBar();renderActiveTab();saveGame();}
+  function setupAdventureWaveEnemy(){const a=adv(),p=getPlayerStats(),w=a.wave,boss=w%5===0;const names=['균열 슬라임','그림자 고블린','망령 기사','폭주 골렘','심연의 감시자'];battleState.mode='wave';battleState.enemyName=(boss?'👑 웨이브 보스 · ':'웨이브 '+w+' · ')+names[(w-1)%names.length];battleState.enemyType='slime';battleState.enemyIsBoss=boss;battleState.enemyMaxHp=Math.max(1,Math.floor(p.atk*(boss?3.8:1.25)*(1+w*.16)));battleState.enemyHp=battleState.enemyMaxHp;battleState.enemyAtk=Math.max(1,Math.floor(p.maxHp*(boss?.035:.018)*(1+w*.025)));battleState.enemyAttackTimer=0;battleState.enemyAttackCount=0;battleState.waveEnraged=false;battleState.cooldowns=battleState.cooldowns||{};}
+  function stopAdventureWave(){const a=adv();if(!a.waveActive)return;a.waveActive=false;showToast(`🏁 웨이브 도전 종료! ${a.waveBest}단계 기록`);if(battleState.mode==='wave')setupDungeonEnemy(state.dungeonStage);saveGame();updateTopHUD();renderAdventure();}
+  function claimAdventureWeekly(){rollDaily();const a=adv();if(a.weekly.claimed|| (a.waveBest<10&&state.dungeonStage<10))return;a.weekly.claimed=true;state.gold+=5000;state.gem+=100;state.ether+=30;gainExp(Math.max(1000,state.level*100));showToast('🏆 주간 도전 보상 획득!');saveGame();updateTopHUD();renderAdventure();}
+  window.claimAdventureQuest=claimAdventureQuest;window.claimAdventureAwakening=claimAdventureAwakening;window.upgradeAdventureRelic=upgradeAdventureRelic;window.startAdventureWave=startAdventureWave;window.stopAdventureWave=stopAdventureWave;window.claimAdventureWeekly=claimAdventureWeekly;
+  if(!TABS.some(t=>t.id==='adventure'))TABS.splice(4,0,{id:'adventure',label:'모험',icon:'🧭'});
+  try{renderTabBar();}catch(e){}
+  const oldRender=renderActiveTab;
+  renderActiveTab=function(){if(activeTab==='adventure'){renderAdventure();return;}return oldRender.apply(this,arguments);};
+  const oldStats=getPlayerStats;
+  getPlayerStats=function(){const p=oldStats();const a=adv(),atkLv=a.awakened.length+(a.relicLevels.atk||0),hpLv=a.awakened.length+(a.relicLevels.hp||0);const petBond=Math.min(.12,(state.ownedPets||[]).length*.02);p.atk=Math.floor(p.atk*(1+atkLv*.03+petBond));p.maxHp=Math.floor(p.maxHp*(1+hpLv*.02));p.combatPower=Math.floor(p.combatPower*(1+atkLv*.02+hpLv*.01+petBond*.5));return p;};
+  const oldGain=gainExp;
+  gainExp=function(amount){const a=adv();const bonus=a.awakened.length*.01+(a.relicLevels.exp||0)*.02;return oldGain(Math.floor(amount*(1+bonus)));};
+  const oldApplyDamage=applyDamageToEnemy;
+  applyDamageToEnemy=function(dmg,isCrit,isSkill){const wasBoss=battleState.mode==='wave'&&battleState.enemyIsBoss;const before=battleState.enemyHp;const result=oldApplyDamage(dmg,isCrit,isSkill);if(wasBoss&&before>battleState.enemyMaxHp*.5&&battleState.enemyHp>0&&battleState.enemyHp<=battleState.enemyMaxHp*.5&&!battleState.waveEnraged){battleState.waveEnraged=true;battleState.enemyAtk=Math.floor(battleState.enemyAtk*1.35);if(activeTab==='battle')showToast('🔥 보스 폭주! 공격력이 35% 상승했어요!');}return result;};
+  const oldSetup=setupDungeonEnemy;
+  setupDungeonEnemy=function(stage){const a=adv();if(a.waveActive&&battleState.mode==='wave'){a.waveActive=false;showToast(`💫 웨이브 도전 종료! ${a.waveBest}단계까지 도달했어요.`);saveGame();}return oldSetup(stage);};
+  const oldHandle=handleEnemyDefeated;
+  handleEnemyDefeated=function(){
+    if(battleState.mode!=='wave')return oldHandle.apply(this,arguments);
+    const a=adv();state.counters.kills=(state.counters.kills||0)+1;a.wave++;a.waveBest=Math.max(a.waveBest,a.wave-1);
+    const p=getPlayerStats();battleState.playerHp=Math.min(p.maxHp,battleState.playerHp+Math.floor(p.maxHp*.12));battleState.playerMp=Math.min(battleState.playerMaxMp,battleState.playerMp+20);
+    if((a.wave-1)%5===0){const dust=2+Math.floor(a.wave/10);a.relicDust+=dust;const gold=Math.floor(getGoldPerSec()*30*(1+a.wave*.08));state.gold+=gold;state.gem+=5+Math.floor(a.wave/5);gainExp(Math.floor(state.level*80+100));showToast(`👑 웨이브 보스 격파! 룬 조각 +${dust} · 골드 +${formatNum(gold)} · 다이아 보너스!`);}
+    else if(activeTab==='battle')showToast(`⚔️ 웨이브 ${a.wave-1} 클리어! 다음 적 등장!`);
+    setupAdventureWaveEnemy();saveGame();updateTopHUD();if(activeTab==='adventure')renderAdventure();if(activeTab==='battle')updateBattleDOM();
+  };
+  // 무한 웨이브 패배 시 기존 재화 손실 없이 도전을 종료합니다.
+  const tickScripts=[...document.scripts];
+  // Daily data is initialized lazily; existing chanwoo_rpg_v3 save remains untouched.
+  rollDaily();saveGame();
+})();
+
+</script>
 </body>
 </html>
