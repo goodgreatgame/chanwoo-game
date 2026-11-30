@@ -5337,5 +5337,190 @@ getPlayerStats=function(){
 })();
 
 </script>
+
+<script>
+/* ===================== APP-STORE STYLE FUN UPDATE =====================
+   기존 저장 데이터는 유지하고 state.appFun에 신규 진행도만 추가합니다.
+======================================================================= */
+(() => {
+  'use strict';
+  if (typeof state === 'undefined' || typeof saveGame !== 'function') return;
+  const get = () => {
+    state.appFun = state.appFun || {};
+    const a = state.appFun;
+    if (!Number.isFinite(a.lastIdle)) a.lastIdle = Date.now();
+    if (!Number.isFinite(a.idleClaimed)) a.idleClaimed = 0;
+    if (!Number.isFinite(a.bossTier)) a.bossTier = 1;
+    if (!Number.isFinite(a.bossWins)) a.bossWins = 0;
+    if (!Number.isFinite(a.bossHp)) a.bossHp = 0;
+    if (!Number.isFinite(a.bossMaxHp)) a.bossMaxHp = 0;
+    if (!Number.isFinite(a.combo)) a.combo = 0;
+    if (!Number.isFinite(a.bestCombo)) a.bestCombo = 0;
+    if (!Number.isFinite(a.totalDamage)) a.totalDamage = 0;
+    if (!Number.isFinite(a.gearLevel)) a.gearLevel = 0;
+    if (!Number.isFinite(a.gearDust)) a.gearDust = 0;
+    if (!Number.isFinite(a.spinDate)) a.spinDate = 0;
+    if (!Number.isFinite(a.spinCount)) a.spinCount = 0;
+    if (!a.daily || typeof a.daily !== 'object') a.daily = {date:'', claimed:[]};
+    if (!Array.isArray(a.daily.claimed)) a.daily.claimed = [];
+    if (!a.bossStarted) a.bossStarted = false;
+    if (!Number.isFinite(a.lastHit)) a.lastHit = 0;
+    if (!Number.isFinite(a.skillReady)) a.skillReady = 0;
+    return a;
+  };
+  const fmt = n => Math.floor(Number(n)||0).toLocaleString('ko-KR');
+  const day = () => { const d=new Date(); return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(); };
+  const card = 'rounded-2xl border border-white/10 bg-slate-900/90 p-3 shadow-lg';
+  const btn = 'rounded-xl px-3 py-2 font-black text-xs active:scale-95 transition disabled:opacity-40';
+  const safe = (n,min,max)=>Math.max(min,Math.min(max,n));
+  function dailyReset(){
+    const a=get(), k=String(day());
+    if(a.daily.date!==k){a.daily={date:k,claimed:[]};}
+  }
+  function idleAmount(){
+    const a=get(), sec=safe((Date.now()-a.lastIdle)/1000,0,8*3600);
+    const perMin=Math.max(5,Math.floor((Number(state.level)||1)*4 + (Number(state.gold)||0)*0.00001));
+    return {sec, gold:Math.floor(sec/60*perMin), xp:Math.floor(sec/60*Math.max(3,(Number(state.level)||1)*1.5))};
+  }
+  function claimIdle(){
+    const a=get(), r=idleAmount();
+    if(r.sec<60) return window.showToast ? showToast('⏳ 방치 보상은 1분 후부터 받을 수 있어요!') : null;
+    state.gold=(Number(state.gold)||0)+r.gold;
+    if(typeof gainExp==='function') gainExp(r.xp);
+    a.lastIdle=Date.now(); a.idleClaimed+=r.sec;
+    if(window.showToast) showToast(`🎁 방치 보상 획득! 골드 +${fmt(r.gold)} · EXP +${fmt(r.xp)}`);
+    saveGame(); renderFun(); if(typeof updateTopHUD==='function')updateTopHUD();
+  }
+  function startBoss(){
+    const a=get(), p=getPlayerStats();
+    if(!a.bossStarted || a.bossHp<=0){
+      a.bossStarted=true;
+      a.bossMaxHp=Math.max(120,Math.floor(p.atk*(8+a.bossTier*2.8)));
+      a.bossHp=a.bossMaxHp;
+      a.combo=0;
+    }
+    saveGame(); renderFun();
+  }
+  function hitBoss(kind){
+    const a=get(), p=getPlayerStats();
+    if(!a.bossStarted || a.bossHp<=0) startBoss();
+    const now=Date.now();
+    if(kind==='skill' && now<a.skillReady) return showToast('✨ 필살기가 아직 충전 중이에요!');
+    let dmg=Math.max(1,Math.floor((Number(p.atk)||10)*(kind==='skill'?5.5:1)*(1+Math.min(a.combo,30)*.012)));
+    if(kind==='skill') a.skillReady=now+12000;
+    const crit=Math.random()<(kind==='skill'?.32:.18);
+    if(crit)dmg=Math.floor(dmg*2.2);
+    a.bossHp=Math.max(0,a.bossHp-dmg); a.totalDamage+=dmg;
+    a.combo++; a.bestCombo=Math.max(a.bestCombo,a.combo); a.lastHit=now;
+    if(a.bossHp<=0){
+      const gold=Math.floor((Number(state.level)||1)*220*a.bossTier);
+      const xp=Math.floor((Number(state.level)||1)*180*a.bossTier);
+      const gems=5+Math.min(30,a.bossTier);
+      state.gold=(Number(state.gold)||0)+gold; state.gem=(Number(state.gem)||0)+gems;
+      if(typeof gainExp==='function')gainExp(xp);
+      a.gearDust+=3+Math.floor(a.bossTier/3);
+      a.bossWins++; a.bossTier++; a.bossStarted=false; a.bossHp=0;
+      if(window.showToast)showToast(`🏆 보스 격파! +${fmt(gold)} 골드 · +${gems} 다이아 · 장비 조각 획득!`);
+    } else if(crit && window.showToast) showToast(`💥 크리티컬! ${fmt(dmg)} 피해!`);
+    saveGame(); renderFun(); if(typeof updateTopHUD==='function')updateTopHUD();
+  }
+  function upgradeGear(){
+    const a=get(), cost=5+a.gearLevel*3;
+    if(a.gearDust<cost)return showToast('🧩 장비 조각이 부족해요! 보스를 처치해 보세요.');
+    a.gearDust-=cost; a.gearLevel++;
+    showToast(`⚒️ 유물 장비 강화 +${a.gearLevel}! 공격력 보너스 상승!`);
+    saveGame();renderFun();if(typeof updateTopHUD==='function')updateTopHUD();
+  }
+  function spin(){
+    const a=get(), k=day();
+    if(a.spinDate===k)return showToast('🎡 오늘의 행운 뽑기는 이미 사용했어요!');
+    a.spinDate=k; a.spinCount++;
+    const rewards=[
+      {name:'골드 대박',fn:()=>state.gold+=Math.max(1000,(Number(state.level)||1)*500),desc:'골드 보너스!'},
+      {name:'다이아 보급',fn:()=>state.gem+=30,desc:'다이아 +30!'},
+      {name:'경험치 폭발',fn:()=>gainExp(Math.max(1000,(Number(state.level)||1)*300)),desc:'대량 경험치!'},
+      {name:'유물 조각',fn:()=>a.gearDust+=12,desc:'장비 조각 +12!'},
+      {name:'초대박 보상',fn:()=>{state.gold+=Math.max(5000,(Number(state.level)||1)*1800);state.gem+=50;},desc:'골드와 다이아 동시 획득!'}
+    ];
+    const r=rewards[Math.floor(Math.random()*rewards.length)];r.fn();
+    showToast(`🎉 ${r.name}! ${r.desc}`);saveGame();renderFun();if(typeof updateTopHUD==='function')updateTopHUD();
+  }
+  function claimDaily(id){
+    dailyReset();const a=get();if(a.daily.claimed.includes(id))return;
+    const rewards={login:()=>{state.gold+=Math.max(500,(Number(state.level)||1)*100);state.gem+=10;},combo:()=>{state.gold+=Math.max(800,(Number(state.level)||1)*160);a.gearDust+=2;},boss:()=>{state.gem+=15;a.gearDust+=3;}};
+    if(!rewards[id])return;
+    if(id==='combo'&&a.bestCombo<10)return showToast('🔥 콤보 10회 달성 후 받을 수 있어요!');
+    if(id==='boss'&&a.bossWins<1)return showToast('👹 보스를 1회 처치하면 받을 수 있어요!');
+    rewards[id]();a.daily.claimed.push(id);showToast('🎁 오늘의 미션 보상 획득!');saveGame();renderFun();if(typeof updateTopHUD==='function')updateTopHUD();
+  }
+  function renderFun(){
+    dailyReset();const a=get(),p=getPlayerStats(),idle=idleAmount();
+    const pct=a.bossMaxHp?Math.max(0,a.bossHp/a.bossMaxHp*100):100;
+    const skillLeft=Math.max(0,Math.ceil((a.skillReady-Date.now())/1000));
+    const claimed=id=>a.daily.claimed.includes(id);
+    const idleTime=Math.floor(idle.sec/60);
+    const idleLabel=idleTime>=60?`${Math.floor(idleTime/60)}시간 ${idleTime%60}분`:`${idleTime}분`;
+    const bossLabel=['균열 슬라임','불꽃 골렘','심연의 기사','천둥 드래곤','종말의 마왕'][(a.bossTier-1)%5];
+    const bossEmoji=['🟢','🔥','🛡️','🐉','👿'][(a.bossTier-1)%5];
+    const mission=(id,emoji,title,desc,ready)=>`<div class="flex items-center justify-between gap-2 rounded-xl bg-black/25 p-2"><div class="min-w-0"><b class="text-xs">${emoji} ${title}</b><p class="text-[10px] text-slate-400">${desc}</p></div><button class="${btn} ${ready&&!claimed(id)?'bg-emerald-600':'bg-slate-700'}" onclick="funClaimDaily('${id}')" ${!ready||claimed(id)?'disabled':''}>${claimed(id)?'완료':'받기'}</button></div>`;
+    document.getElementById('tabContent').innerHTML=`
+    <div class="flex flex-col gap-3 pb-4">
+      <div class="relative overflow-hidden rounded-3xl border border-fuchsia-300/30 p-4 bg-gradient-to-br from-indigo-950 via-purple-900 to-pink-900 shadow-xl">
+        <div class="absolute -right-5 -top-8 text-8xl opacity-20">🌠</div>
+        <div class="relative"><div class="text-[10px] tracking-[.25em] font-black text-fuchsia-200">CHANWOO IDLE ADVENTURE</div>
+        <h2 class="font-game text-2xl text-white mt-1">✨ 모험가의 축제</h2>
+        <p class="text-xs text-purple-100 mt-1">접속하지 않아도 성장하고, 보스를 잡아 전설 장비를 강화하세요!</p>
+        <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+          <div class="rounded-xl bg-black/25 p-2"><div class="text-[10px] text-purple-200">전투력</div><b class="text-sm text-white">${fmt(p.combatPower)}</b></div>
+          <div class="rounded-xl bg-black/25 p-2"><div class="text-[10px] text-purple-200">보스 격파</div><b class="text-sm text-white">${fmt(a.bossWins)}회</b></div>
+          <div class="rounded-xl bg-black/25 p-2"><div class="text-[10px] text-purple-200">최고 콤보</div><b class="text-sm text-white">${fmt(a.bestCombo)}</b></div>
+        </div></div>
+      </div>
+      <section class="${card} border-emerald-400/20 bg-gradient-to-r from-emerald-950/70 to-slate-900">
+        <div class="flex justify-between items-center"><div><div class="text-xs font-black text-emerald-300">💤 OFFLINE REWARD</div><h3 class="font-game text-lg text-white">방치 보상 상자</h3></div><div class="text-right text-[10px] text-slate-400">최대 8시간 누적<br><b class="text-emerald-300">${idleLabel}</b></div></div>
+        <div class="grid grid-cols-2 gap-2 my-3"><div class="rounded-xl bg-black/30 p-2"><div class="text-[10px] text-slate-400">예상 골드</div><b class="text-amber-300">🪙 +${fmt(idle.gold)}</b></div><div class="rounded-xl bg-black/30 p-2"><div class="text-[10px] text-slate-400">예상 경험치</div><b class="text-cyan-300">✨ +${fmt(idle.xp)}</b></div></div>
+        <button class="${btn} w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white" onclick="funClaimIdle()">🎁 방치 보상 받기</button>
+      </section>
+      <section class="${card} border-rose-400/20">
+        <div class="flex justify-between items-center"><div><div class="text-[10px] text-rose-300 font-black">LIVE BOSS CHALLENGE</div><h3 class="font-game text-lg text-white">⚔️ ${bossLabel}</h3></div><div class="text-4xl">${bossEmoji}</div></div>
+        <div class="flex justify-between text-[10px] text-slate-400 mt-2"><span>보스 단계 ${a.bossTier}</span><span>${a.bossStarted?fmt(a.bossHp)+' / '+fmt(a.bossMaxHp):'도전 준비 완료'}</span></div>
+        <div class="h-3 rounded-full bg-slate-800 overflow-hidden mt-1"><div class="h-full bg-gradient-to-r from-rose-600 to-orange-400 transition-all" style="width:${a.bossStarted?pct:100}%"></div></div>
+        <div class="text-center py-4"><div class="text-6xl drop-shadow-lg">${bossEmoji}</div><div class="text-xs text-slate-300 mt-2">${a.bossStarted?'공격 버튼을 연타해 보스를 쓰러뜨리세요!':'보스에게 도전하고 보상을 획득하세요!'}</div></div>
+        <div class="grid grid-cols-2 gap-2"><button class="${btn} bg-gradient-to-r from-rose-600 to-orange-500 text-white py-3" onclick="funBossHit('normal')">👊 공격하기</button><button class="${btn} bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white py-3" onclick="funBossHit('skill')">💥 필살기 ${skillLeft?`(${skillLeft}초)`:'사용!'}</button></div>
+        <div class="flex justify-between text-[10px] text-slate-400 mt-2"><span>🔥 콤보 ${a.combo}</span><span>총 누적 피해 ${fmt(a.totalDamage)}</span><span>필살기 12초 충전</span></div>
+      </section>
+      <section class="${card} border-amber-400/20">
+        <div class="flex justify-between items-center"><div><div class="text-[10px] text-amber-300 font-black">RELIC FORGE</div><h3 class="font-game text-lg text-white">⚒️ 전설 장비 제련</h3></div><div class="text-3xl">🗡️</div></div>
+        <div class="flex justify-between items-center mt-2"><div><b class="text-amber-200">유물 무기 +${a.gearLevel}</b><p class="text-[10px] text-slate-400">강화 1단계마다 공격력 +3%</p></div><div class="text-xs text-cyan-200">🧩 조각 ${a.gearDust}</div></div>
+        <button class="${btn} w-full mt-3 bg-gradient-to-r from-amber-500 to-orange-600 text-white" onclick="funUpgradeGear()">강화하기 · 조각 ${5+a.gearLevel*3}개</button>
+      </section>
+      <section class="${card} border-yellow-300/20">
+        <div class="flex justify-between items-center"><div><div class="text-[10px] text-yellow-200 font-black">DAILY LUCKY</div><h3 class="font-game text-lg text-white">🎡 오늘의 행운 룰렛</h3></div><div class="text-3xl">🎁</div></div>
+        <p class="text-[11px] text-slate-400 mt-1">매일 한 번 무료! 골드·다이아·경험치·장비 조각 중 하나를 획득하세요.</p>
+        <button class="${btn} w-full mt-3 ${a.spinDate===day()?'bg-slate-700':'bg-gradient-to-r from-yellow-500 to-amber-600'} text-white" onclick="funSpin()" ${a.spinDate===day()?'disabled':''}>${a.spinDate===day()?'오늘 룰렛 완료':'🎰 무료 룰렛 돌리기'}</button>
+      </section>
+      <section class="${card}">
+        <div class="flex items-center justify-between mb-2"><h3 class="font-game text-base text-cyan-200">📋 데일리 미션</h3><span class="text-[10px] text-slate-500">매일 초기화</span></div>
+        <div class="flex flex-col gap-2">
+          ${mission('login','🌅','오늘의 접속 선물','접속 보상 · 골드 + 다이아',true)}
+          ${mission('combo','🔥','콤보 마스터','콤보 10회 달성 · 골드 + 장비 조각',a.bestCombo>=10)}
+          ${mission('boss','👹','보스 사냥꾼','보스 1회 처치 · 다이아 + 장비 조각',a.bossWins>=1)}
+        </div>
+      </section>
+      <div class="text-center text-[10px] text-slate-500">기존 레벨 · 장비 · 펫 · 스킬 · 저장 데이터는 그대로 유지됩니다.</div>
+    </div>`;
+  }
+  // 장비 보너스는 신규 제련 레벨에만 적용합니다.
+  const previousStats=getPlayerStats;
+  getPlayerStats=function(){const p=previousStats();const lv=get().gearLevel;p.atk=Math.floor(p.atk*(1+lv*.03));p.combatPower=Math.floor(p.combatPower*(1+lv*.025));return p;};
+  window.funClaimIdle=claimIdle;window.funBossHit=hitBoss;window.funUpgradeGear=upgradeGear;window.funSpin=spin;window.funClaimDaily=claimDaily;
+  if(!TABS.some(t=>t.id==='festival'))TABS.splice(Math.min(5,TABS.length),0,{id:'festival',label:'축제',icon:'🎉'});
+  const previousRender=renderActiveTab;
+  renderActiveTab=function(){if(activeTab==='festival'){renderFun();return;}return previousRender.apply(this,arguments);};
+  // Existing saves start with a fair offline timer at first launch; no old data is rewritten.
+  get();saveGame();
+})();
+</script>
+
 </body>
 </html>
